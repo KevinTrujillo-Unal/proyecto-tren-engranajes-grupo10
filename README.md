@@ -25,7 +25,71 @@ YouTubeVideo("i5OM6usMe_k")
 2. Ejecutar las celdas en orden (Entorno de ejecución → Ejecutar todo). Cada función está en su propia celda y tiene una prueba justo debajo que imprime OK o ERROR. Las celdas definen funciones y no piden datos, excepto la última.
 3. La última celda llama a `menu()`: escribir el número de la opción en la caja de texto que aparece. Las opciones se explican en la sección 9.
 4. Solo usa Python estándar (`math` y las funciones integradas).
-## 3. ECUACIONES UTILIZADAS
+## 3. MODELO MATEMÁTICO
+El modelo base del enunciado es la relación estática de un engranaje: velocidad de salida = velocidad de entrada · dientes de entrada / dientes de salida. Se extendió para que describa cómo cambia el estado del sistema en cada paso: la velocidad de entrada sube en rampa (arranque) y en cada paso se recalcula la velocidad de salida. El torque, la potencia, la masa y la inercia no cambian entre pasos: dependen del tren y del material, no del tiempo.
+3.1 Variables y unidades (nombres del código)
+Variable en el código	Significado	Unidad
+velocidad_ent / velocidad_sal	velocidad que entra / sale de una etapa (en el código, velocidad)	rpm
+potencia_ent / potencia_sal	potencia que entra / sale de una etapa (potencia)	kW
+torque_ent / torque_sal	torque que entra / sale de una etapa (torque)	N·m
+dientes_motriz / dientes_conducido	dientes del engrane que mueve / del que recibe el movimiento	dientes
+relacion_transmision	relación de una etapa	adimensional
+relacion_total	relación de las tres etapas juntas	adimensional
+eficiencia	eficiencia de una etapa (según lubricante y temperatura)	0 a 1
+eficiencia_total	eficiencia de toda la caja	0 a 1
+velocidad_nominal	velocidad de entrada final del arranque	rpm
+aumento_velocidad	rpm que sube la entrada en cada paso	rpm
+numero_paso	contador de pasos de la simulación	adimensional
+velocidades_entrada, velocidades_salida	listas con la velocidad en cada paso	rpm
+MODULO_ENGRANE	tamaño del diente (0.002)	m
+ANCHO_ENGRANE	grosor del engrane (0.02)	m
+FACTOR_FORMA_DIENTE	factor de forma del diente (0.3)	adimensional
+ESFUERZO_ADMISIBLE	esfuerzo que aguanta el material: acero 200e6, bronce 100e6, nylon 40e6	Pa
+densidad	densidad del material (obtener_densidad)	kg/m³
+radio, masa, inercia	radio, masa e inercia de cada engrane	m, kg, kg·m²
+torque_maximo	torque máximo que soporta el diente	N·m
+3.2 Estado del sistema y ecuación de avance
+El estado es la velocidad de entrada. Empieza en 0 y sube aumento_velocidad en cada paso sin pasar de velocidad_nominal:
+• velocidades_entrada[0] = 0
+• velocidades_entrada[paso + 1] = mín( velocidades_entrada[paso] + aumento_velocidad , velocidad_nominal )
+• velocidades_salida[paso] = velocidades_entrada[paso] / relacion_total
+3.3 Condición de parada
+El ciclo while se repite mientras velocidades_entrada[-1] < velocidad_nominal y numero_paso < 1000. Se detiene en lo primero que ocurra:
+1.  Velocidad nominal alcanzada: velocidades_entrada[-1] = velocidad_nominal.
+2.  Límite de pasos: numero_paso = 1000 (evita un ciclo infinito si aumento_velocidad es muy pequeño).
+3.4 Modelo del tren (cada etapa)
+Para la etapa 1 el torque de entrada sale de la potencia y la velocidad (P en kW, n en rpm):
+• torque_ent = 9550 · potencia / velocidad
+Para cada etapa (1, 2 y 3), la salida de una etapa es la entrada de la siguiente:
+• relacion_transmision = dientes_conducido / dientes_motriz
+• velocidad_sal = velocidad_ent / relacion_transmision
+• potencia_sal = potencia_ent · eficiencia
+• torque_sal = torque_ent · relacion_transmision · eficiencia
+Totales:
+• relacion_total = relacion_1 · relacion_2 · relacion_3
+• eficiencia_total = eficiencia ** 3
+Eficiencia de una etapa (es un dato de tabla, no una fórmula):
+• eficiencia = 0.96 si lubricante = 1 (sintético), 0.92 si lubricante = 2 (mineral), 0.80 si lubricante = 3 (ninguno)
+• si temperatura > 80: eficiencia = eficiencia - 0.05
+3.5 Modelo de cada engrane (Mecánica 2)
+• radio = MODULO_ENGRANE · dientes_conducido / 2
+• masa = densidad · π · radio ** 2 · ANCHO_ENGRANE (disco macizo)
+• inercia = 1/2 · masa · radio ** 2
+• torque_maximo = esfuerzo_admisible · ANCHO_ENGRANE · MODULO_ENGRANE · FACTOR_FORMA_DIENTE · radio
+El torque que pasa por el diente de la etapa es torque_sal. Si torque_sal > torque_maximo, hay alerta.
+3.6 Búsqueda de dientes para una velocidad deseada (opción 10)
+Se busca la pareja de dientes que, repetida en las tres etapas, da la velocidad de salida deseada:
+• relacion_etapa = (velocidad_entrada / velocidad_deseada) ** (1/3)
+• error = | dientes_conducido / dientes_motriz - relacion_etapa | (se prueban todas las parejas de 10 a 200 dientes y se elige la de menor error)
+• velocidad_real = velocidad_entrada / (mejor_conducido / mejor_motriz) ** 3
+3.7 Comprobación con el ejemplo (opción 2 del menú)
+Datos: velocidad = 1800 rpm, potencia = 5 kW, material = 1 (acero), lubricante = 3 (ninguno), temperatura = 90 °C, dientes 20/60, 25/50 y 20/40, aumento_velocidad = 600 rpm.
+• relacion_transmision = 60/20 = 3, 50/25 = 2, 40/20 = 2, entonces relacion_total = 12.
+• eficiencia = 0.80 - 0.05 = 0.75, entonces eficiencia_total = 0.75³ = 0.422.
+• torque_ent = 9550 · 5 / 1800 = 26.53 N·m, entonces torque_sal de la etapa 1 = 26.53 · 3 · 0.75 = 59.7 N·m.
+• Etapa 3: radio = 0.002 · 40 / 2 = 0.04 m, torque_maximo = 200e6 · 0.02 · 0.002 · 0.3 · 0.04 = 96 N·m. Como torque_sal = 134.3 N·m es mayor, hay alerta en el diente 3.
+• Rampa: velocidades_entrada = 0, 600, 1200, 1800 y velocidades_salida = 0, 50, 100, 150 rpm. Se detiene en numero_paso = 3.
+## 4. ECUACIONES UTILIZADAS
 | Magnitud | Ecuación | Dónde se usa |
 |---|---|---|
 | Relación de transmisión | i = dientes del conducido / dientes del motriz | `calcular_etapa` |
@@ -38,13 +102,13 @@ YouTubeVideo("i5OM6usMe_k")
 | Inercia del engrane | I = 1/2 · masa · radio² | `calcular_inercia` |
 | Torque máximo del diente | T_max = esfuerzo admisible · ancho · módulo · 0.3 · radio | `calcular_torque_maximo` |
 | Eficiencia total | eficiencia total = eficiencia de la etapa elevada a la 3 | `calcular_tren` |
-## 4. PROPIEDADES QUÍMICAS
+## 5. PROPIEDADES QUÍMICAS
 Se definió la función `obtener_densidad`, que recibe el material (1 acero, 2 bronce, 3 nylon) y devuelve su densidad en kg/m³. Se usa `if`, `elif` y `else` porque la densidad no se calcula con una fórmula: es una propiedad medida, un dato de tabla. Esa densidad la usa la parte de Mecánica 2 para calcular la masa del engrane y después su inercia.
 
 Después se definió `obtener_eficiencia`, que recibe el lubricante y la temperatura. Si el lubricante es sintético la eficiencia es 0.96; si es mineral, 0.92; y si no hay lubricante, 0.80, porque hay más fricción. Si la temperatura pasa de 80 °C se resta 0.05, porque a esa temperatura el lubricante pierde viscosidad y protege menos (aquí se usa el operador ternario).
 
 La eficiencia total es el producto de las eficiencias de las tres etapas.
-## 5. PROPIEDADES MECÁNICAS
+## 6. PROPIEDADES MECÁNICAS
 **Parte 1 – Mecánica 1: relación de transmisión, velocidad, potencia y torque en cada etapa**
 1. Relación por etapa: relación = dientes del conducido / dientes del motriz. Si es mayor que 1, reduce la velocidad y aumenta el torque.
 2. Relación total: producto de las relaciones de las tres etapas.
@@ -56,7 +120,7 @@ La eficiencia total es el producto de las eficiencias de las tres etapas.
 1. La masa se calcula como la de un disco macizo: densidad · π · radio² · ancho.
 2. La inercia (`calcular_inercia`) recibe la masa y el radio y aplica I = 1/2 · masa · radio².
 3. El torque máximo (`calcular_torque_maximo`) recibe el material y el radio y usa el esfuerzo admisible: esfuerzo · ancho · módulo · factor de forma · radio. Si el torque que pasa por un diente supera ese valor, sale una alerta.
-## 6. FUNCIONES Y UMBRALES
+## 7. FUNCIONES Y UMBRALES
 Cada función tiene un comentario con lo que recibe (y su tipo de dato) y lo que devuelve.
 
 | Función | Recibe | Devuelve | Parte |
@@ -101,7 +165,7 @@ Cada función tiene un comentario con lo que recibe (y su tipo de dato) y lo que
 | Mecánica 2 | Torque en cada diente (N·m) | 0 | torque máximo del diente |
 | Química | Temperatura del lubricante (°C) | 0 | 80 |
 | Química | Eficiencia total | 0.80 | 1.0 |
-## 7. MENÚ
+## 8. MENÚ
 | Opción | Qué hace |
 |---|---|
 | 1 | Ingresar datos (todos se validan; si el dato es incorrecto se vuelve a preguntar y se muestra ERROR) |
@@ -115,7 +179,7 @@ Cada función tiene un comentario con lo que recibe (y su tipo de dato) y lo que
 | 9 | Salir |
 | 10 | Buscar dientes para una velocidad de salida |
 | Otro número | Muestra un mensaje ERROR y el programa continúa |
-## 8. EJEMPLO DE SALIDA
+## 9. EJEMPLO DE SALIDA
 Datos cargados con la opción 2, y en la opción 4 un aumento de 600 rpm por paso, imprimiendo cada paso. Esta es la salida real del programa:
 
 ```
@@ -162,7 +226,7 @@ Total de alertas: 3
 ```
 
 Las 3 alertas del ejemplo no son errores del programa: el torque en el diente 3 supera lo que aguanta, la temperatura de 90 °C pasa del máximo y, sin lubricante, la eficiencia total (0.422) queda por debajo del mínimo (0.80). Con lubricante sintético a 60 °C (escenario B) la eficiencia sube a 0.885 y desaparecen las alertas de temperatura y de eficiencia.
-## 9. PRUEBAS
+## 10. PRUEBAS
 - **Una prueba debajo de cada función:** cada celda de función tiene debajo una celda que usa `verificar`, la cual imprime OK si el resultado es el esperado y ERROR si no (con `if`).
 - **Qué se prueba:** valores conocidos (por ejemplo, relación 60/20 = 3, inercia con masa 2 y radio 3 = 9), casos en el borde (80 °C todavía no penaliza la eficiencia; un valor igual al mínimo o al máximo no genera alerta), datos incorrectos (negativos, letras, texto vacío, fuera de rango) y la entrada del usuario simulada (`leer_numero` y `pedir_datos`).
 - **Integración:** se comprueba que `calcular_tren` da relación total 12 y velocidad final 150 rpm, que el ejemplo genera 3 alertas, que la simulación se detiene en el paso 3 y que el límite de 1000 pasos detiene la simulación.
@@ -188,13 +252,13 @@ OK    - paso de parada del ejemplo
 
 Pruebas correctas: 16 de 16
 ```
-## 10. USO DE HERRAMIENTAS DE IA
+## 11. USO DE HERRAMIENTAS DE IA
 Se usaron las herramientas de IA Gemini y Claude. Se usaron para:
 - comprobar el código y entender errores
 - crear el menú y el diccionario de resultados del código
 - generar el diagrama de flujo
 - proponer un escenario ideal (los materiales más eficientes para este proceso).
-## 11. LIMITACIONES
+## 12. LIMITACIONES
 - La eficiencia es la misma para las tres etapas, se podría pedir lubricante y material por etapa.
 - La simulación del arranque es una rampa de velocidad: no usa la inercia para calcular el tiempo real de arranque.
 - El módulo y el ancho de los engranes son fijos.
