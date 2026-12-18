@@ -13,6 +13,7 @@ Programación de Computadores · Semestre 2026-II · Universidad Nacional de Col
 **Repositorio de GitHub:** https://github.com/KevinTrujillo-Unal/proyecto-tren-engranajes-grupo10.
 ## 1. ¿QUÉ SIMULA EL PROGRAMA?
 Simula una caja reductora de tres etapas de engranajes. A partir de la velocidad y la potencia de entrada, y de los dientes de cada engrane, calcula en cada etapa la relación de transmisión, la velocidad, la potencia y el torque de salida. También calcula la masa, la inercia y el torque máximo que soporta el diente de cada engrane (según el material), y la eficiencia de la caja (según el lubricante y la temperatura). Además simula el arranque: la velocidad de entrada sube paso a paso hasta su valor nominal y se muestra la velocidad de salida. Todo el tiempo el programa vigila umbrales de mínimo y máximo y genera alertas agrupadas por parte (Mecánica 1, Mecánica 2 y Química).
+
 https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcQRBL9cwKLjFYe31HJkX_-Dvv9KMsS9wmaQz60BUfd80q5OgWQvCAz-zGSqfDQ
 
 from IPython.display import YouTubeVideo
