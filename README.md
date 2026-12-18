@@ -26,69 +26,98 @@ YouTubeVideo("i5OM6usMe_k")
 3. La última celda llama a `menu()`: escribir el número de la opción en la caja de texto que aparece. Las opciones se explican en la sección 9.
 4. Solo usa Python estándar (`math` y las funciones integradas).
 ## 3. MODELO MATEMÁTICO
-El modelo base del enunciado es la relación estática de un engranaje: velocidad de salida = velocidad de entrada · dientes de entrada / dientes de salida. Se extendió para que describa cómo cambia el estado del sistema en cada paso: la velocidad de entrada sube en rampa (arranque) y en cada paso se recalcula la velocidad de salida. El torque, la potencia, la masa y la inercia no cambian entre pasos: dependen del tren y del material, no del tiempo.
-3.1 Variables y unidades (nombres del código)
-Variable en el código	Significado	Unidad
-velocidad_ent / velocidad_sal	velocidad que entra / sale de una etapa (en el código, velocidad)	rpm
-potencia_ent / potencia_sal	potencia que entra / sale de una etapa (potencia)	kW
-torque_ent / torque_sal	torque que entra / sale de una etapa (torque)	N·m
-dientes_motriz / dientes_conducido	dientes del engrane que mueve / del que recibe el movimiento	dientes
-relacion_transmision	relación de una etapa	adimensional
-relacion_total	relación de las tres etapas juntas	adimensional
-eficiencia	eficiencia de una etapa (según lubricante y temperatura)	0 a 1
-eficiencia_total	eficiencia de toda la caja	0 a 1
-velocidad_nominal	velocidad de entrada final del arranque	rpm
-aumento_velocidad	rpm que sube la entrada en cada paso	rpm
-numero_paso	contador de pasos de la simulación	adimensional
-velocidades_entrada, velocidades_salida	listas con la velocidad en cada paso	rpm
-MODULO_ENGRANE	tamaño del diente (0.002)	m
-ANCHO_ENGRANE	grosor del engrane (0.02)	m
-FACTOR_FORMA_DIENTE	factor de forma del diente (0.3)	adimensional
-ESFUERZO_ADMISIBLE	esfuerzo que aguanta el material: acero 200e6, bronce 100e6, nylon 40e6	Pa
-densidad	densidad del material (obtener_densidad)	kg/m³
-radio, masa, inercia	radio, masa e inercia de cada engrane	m, kg, kg·m²
-torque_maximo	torque máximo que soporta el diente	N·m
-3.2 Estado del sistema y ecuación de avance
-El estado es la velocidad de entrada. Empieza en 0 y sube aumento_velocidad en cada paso sin pasar de velocidad_nominal:
-• velocidades_entrada[0] = 0
-• velocidades_entrada[paso + 1] = mín( velocidades_entrada[paso] + aumento_velocidad , velocidad_nominal )
-• velocidades_salida[paso] = velocidades_entrada[paso] / relacion_total
-3.3 Condición de parada
-El ciclo while se repite mientras velocidades_entrada[-1] < velocidad_nominal y numero_paso < 1000. Se detiene en lo primero que ocurra:
-1.  Velocidad nominal alcanzada: velocidades_entrada[-1] = velocidad_nominal.
-2.  Límite de pasos: numero_paso = 1000 (evita un ciclo infinito si aumento_velocidad es muy pequeño).
-3.4 Modelo del tren (cada etapa)
-Para la etapa 1 el torque de entrada sale de la potencia y la velocidad (P en kW, n en rpm):
-• torque_ent = 9550 · potencia / velocidad
+El modelo base del enunciado es la relación estática de un engranaje, velocidad_sal = velocidad_ent · dientes_ent / dientes_sal. Se extendió para que describa **cómo cambia el estado del sistema en cada paso**: la velocidad de entrada sube en rampa (arranque) y en cada paso se recalcula la velocidad de salida. Los cálculos de torque, potencia, masa e inercia no cambian entre pasos: dependen del tren y del material, no del tiempo.
+
+### 3.1 Variables y unidades
+| Variable en el código | Significado | Unidad |
+|---|---|---|
+| `numero_paso` | número de paso de la simulación | N/A |
+| `velocidades_entrada[paso]` | velocidad de entrada en cada paso | rpm |
+| `velocidades_salida[paso]` | velocidad de salida en cada paso | rpm |
+| `velocidad_nominal` | velocidad nominal de entrada (dato del usuario) | rpm |
+| `aumento_velocidad` | aumento de velocidad por paso | rpm |
+| `velocidad_ent` / `velocidad_sal` | velocidad que entra / sale de una etapa (en el código, `velocidad`) | rpm |
+| `potencia_ent` / `potencia_sal` | potencia que entra / sale de una etapa (en el código, `potencia`) | kW |
+| `torque_ent` / `torque_sal` | torque que entra / sale de una etapa (en el código, `torque`) | N·m |
+| `dientes_motriz` / `dientes_conducido` | dientes del engrane que mueve / del que recibe el movimiento en cada etapa | dientes |
+| `relacion_transmision` | relación de transmisión de una etapa | N/A |
+| `relacion_total` | relación de las tres etapas juntas | N/A |
+| `eficiencia` | eficiencia de una etapa (según `lubricante` y `temperatura`) | 0 a 1 |
+| `eficiencia_total` | eficiencia de toda la caja | 0 a 1 |
+| `MODULO_ENGRANE` | módulo (tamaño del diente), fijo en 0.002 | m |
+| `ANCHO_ENGRANE` | ancho del engrane, fijo en 0.02 | m |
+| `FACTOR_FORMA_DIENTE` | factor de forma del diente, fijo en 0.3 | N/A |
+| `ESFUERZO_ADMISIBLE` | esfuerzo que soporta el material: acero 200e6, bronce 100e6, nylon 40e6 | Pa |
+| `densidad` | densidad del material | kg/m³ |
+| `radio`, `masa`, `inercia` | radio, masa e inercia de cada engrane | m, kg, kg·m² |
+| `torque_maximo` | torque máximo que soporta el diente | N·m |
+
+### 3.2 Estado y ecuación de avance
+El estado del sistema en cada paso es la velocidad de entrada. Empieza en cero y sube `aumento_velocidad` por paso sin pasar de `velocidad_nominal`:
+
+    velocidades_entrada[0] = 0
+    velocidades_entrada[paso + 1] = mín( velocidades_entrada[paso] + aumento_velocidad , velocidad_nominal )
+
+La velocidad de salida en cada paso sale del tren de tres etapas:
+
+    velocidades_salida[paso] = velocidades_entrada[paso] / relacion_total
+
+### 3.3 Condición de parada
+La simulación (ciclo `while`) se repite mientras `velocidades_entrada[-1] < velocidad_nominal` y `numero_paso < 1000`. Se detiene cuando ocurre lo primero de estas dos:
+
+1. **Velocidad nominal alcanzada:** `velocidades_entrada[-1] = velocidad_nominal`.
+2. **Límite de pasos:** `numero_paso = 1000` (evita un ciclo infinito si `aumento_velocidad` es muy pequeño).
+
+### 3.4 Modelo del tren en régimen nominal
+El torque de entrada de la etapa 1 sale de la potencia y la velocidad:
+
+    torque_ent = 9550 · potencia / velocidad          (potencia en kW, velocidad en rpm)
+
 Para cada etapa (1, 2 y 3), la salida de una etapa es la entrada de la siguiente:
-• relacion_transmision = dientes_conducido / dientes_motriz
-• velocidad_sal = velocidad_ent / relacion_transmision
-• potencia_sal = potencia_ent · eficiencia
-• torque_sal = torque_ent · relacion_transmision · eficiencia
-Totales:
-• relacion_total = relacion_1 · relacion_2 · relacion_3
-• eficiencia_total = eficiencia ** 3
-Eficiencia de una etapa (es un dato de tabla, no una fórmula):
-• eficiencia = 0.96 si lubricante = 1 (sintético), 0.92 si lubricante = 2 (mineral), 0.80 si lubricante = 3 (ninguno)
-• si temperatura > 80: eficiencia = eficiencia - 0.05
-3.5 Modelo de cada engrane (Mecánica 2)
-• radio = MODULO_ENGRANE · dientes_conducido / 2
-• masa = densidad · π · radio ** 2 · ANCHO_ENGRANE (disco macizo)
-• inercia = 1/2 · masa · radio ** 2
-• torque_maximo = esfuerzo_admisible · ANCHO_ENGRANE · MODULO_ENGRANE · FACTOR_FORMA_DIENTE · radio
-El torque que pasa por el diente de la etapa es torque_sal. Si torque_sal > torque_maximo, hay alerta.
-3.6 Búsqueda de dientes para una velocidad deseada (opción 10)
+
+    relacion_transmision = dientes_conducido / dientes_motriz
+    velocidad_sal = velocidad_ent / relacion_transmision
+    potencia_sal = potencia_ent · eficiencia
+    torque_sal = torque_ent · relacion_transmision · eficiencia
+
+Totales de la caja:
+
+    relacion_total = relacion_transmision_1 · relacion_transmision_2 · relacion_transmision_3
+    eficiencia_total = eficiencia ** 3
+
+Eficiencia de una etapa (datos de tabla, no fórmula):
+
+    eficiencia = 0.96 (lubricante = 1, sintético), 0.92 (lubricante = 2, mineral) o 0.80 (lubricante = 3, ninguno)
+    si temperatura > 80 °C:  eficiencia = eficiencia − 0.05
+
+### 3.5 Modelo de cada engrane (Mecánica 2)
+
+    radio = MODULO_ENGRANE · dientes_conducido / 2
+    masa = densidad · π · radio ** 2 · ANCHO_ENGRANE            (disco macizo)
+    inercia = 1/2 · masa · radio ** 2
+    torque_maximo = esfuerzo_admisible · ANCHO_ENGRANE · MODULO_ENGRANE · FACTOR_FORMA_DIENTE · radio
+
+El torque que pasa por el diente de la etapa es `torque_sal`. Si `torque_sal > torque_maximo` hay alerta.
+
+### 3.6 Búsqueda de dientes para una velocidad deseada (opción 10)
 Se busca la pareja de dientes que, repetida en las tres etapas, da la velocidad de salida deseada:
-• relacion_etapa = (velocidad_entrada / velocidad_deseada) ** (1/3)
-• error = | dientes_conducido / dientes_motriz - relacion_etapa | (se prueban todas las parejas de 10 a 200 dientes y se elige la de menor error)
-• velocidad_real = velocidad_entrada / (mejor_conducido / mejor_motriz) ** 3
-3.7 Comprobación con el ejemplo (opción 2 del menú)
-Datos: velocidad = 1800 rpm, potencia = 5 kW, material = 1 (acero), lubricante = 3 (ninguno), temperatura = 90 °C, dientes 20/60, 25/50 y 20/40, aumento_velocidad = 600 rpm.
-• relacion_transmision = 60/20 = 3, 50/25 = 2, 40/20 = 2, entonces relacion_total = 12.
-• eficiencia = 0.80 - 0.05 = 0.75, entonces eficiencia_total = 0.75³ = 0.422.
-• torque_ent = 9550 · 5 / 1800 = 26.53 N·m, entonces torque_sal de la etapa 1 = 26.53 · 3 · 0.75 = 59.7 N·m.
-• Etapa 3: radio = 0.002 · 40 / 2 = 0.04 m, torque_maximo = 200e6 · 0.02 · 0.002 · 0.3 · 0.04 = 96 N·m. Como torque_sal = 134.3 N·m es mayor, hay alerta en el diente 3.
-• Rampa: velocidades_entrada = 0, 600, 1200, 1800 y velocidades_salida = 0, 50, 100, 150 rpm. Se detiene en numero_paso = 3.
+
+    relacion_etapa = (velocidad_entrada / velocidad_deseada) ** (1/3)
+    error = | dientes_conducido / dientes_motriz − relacion_etapa |
+    velocidad_real = velocidad_entrada / (mejor_conducido / mejor_motriz) ** 3
+
+Se prueban todas las parejas de 10 a 200 dientes y se elige la de menor `error`.
+
+### 3.7 Comprobación con el ejemplo (opción 2 del menú)
+Datos: `velocidad` = 1800 rpm, `potencia` = 5 kW, `material` = 1 (acero), `lubricante` = 3 (ninguno), `temperatura` = 90 °C, dientes 20/60, 25/50, 20/40, `aumento_velocidad` = 600 rpm.
+
+- `relacion_transmision` = 60/20 = 3, 50/25 = 2, 40/20 = 2, por lo tanto `relacion_total` = 12.
+- `eficiencia` = 0.80 − 0.05 = 0.75, por lo tanto `eficiencia_total` = 0.75³ = 0.422.
+- `torque_ent` = 9550 · 5 / 1800 = 26.53 N·m, por lo tanto `torque_sal` de la etapa 1 = 26.53 · 3 · 0.75 = 59.7 N·m.
+- Etapa 3: `radio` = 0.002 · 40 / 2 = 0.04 m, `torque_maximo` = 200e6 · 0.02 · 0.002 · 0.3 · 0.04 = 96 N·m. Como `torque_sal` = 134.3 N·m es mayor, hay alerta en el diente 3.
+- Rampa: `velocidades_entrada` = 0, 600, 1200, 1800 y `velocidades_salida` = 0, 50, 100, 150 rpm. Se detiene en `numero_paso` = 3 porque `velocidades_entrada[-1] = velocidad_nominal`.
+
+Estos valores coinciden con la salida real del programa (sección 9).
 ## 4. ECUACIONES UTILIZADAS
 | Magnitud | Ecuación | Dónde se usa |
 |---|---|---|
@@ -165,6 +194,7 @@ Cada función tiene un comentario con lo que recibe (y su tipo de dato) y lo que
 | Mecánica 2 | Torque en cada diente (N·m) | 0 | torque máximo del diente |
 | Química | Temperatura del lubricante (°C) | 0 | 80 |
 | Química | Eficiencia total | 0.80 | 1.0 |
+
 ## 8. MENÚ
 | Opción | Qué hace |
 |---|---|
@@ -179,6 +209,7 @@ Cada función tiene un comentario con lo que recibe (y su tipo de dato) y lo que
 | 9 | Salir |
 | 10 | Buscar dientes para una velocidad de salida |
 | Otro número | Muestra un mensaje ERROR y el programa continúa |
+
 ## 9. EJEMPLO DE SALIDA
 Datos cargados con la opción 2, y en la opción 4 un aumento de 600 rpm por paso, imprimiendo cada paso. Esta es la salida real del programa:
 
